@@ -4,6 +4,7 @@ namespace Serial_Status_Check
 {
     public class SerialStatusRow
     {
+        public int Id { get; set; }
         public string OltType { get; set; }
         public string SerialNumber { get; set; }
         public string OltName { get; set; }

@@ -21,7 +21,7 @@ namespace Serial_Status_Check
         public async Task<List<SerialStatusRow>> GetRowsAsync()
         {
             const string sql = @"
-                SELECT OltType, SerialNumber, oltName, shelfNO, cardNO, portNO, ontNO
+                SELECT Id, OltType, SerialNumber, oltName, shelfNO, cardNO, portNO, ontNO
                 FROM dbo.Serial_Status_Check
                 WHERE SerialNumber IS NOT NULL
                   AND (OperStatus IS NULL OR LastChange IS NULL)";
@@ -41,6 +41,7 @@ namespace Serial_Status_Check
                     {
                         rows.Add(new SerialStatusRow
                         {
+                            Id = reader.GetInt32(reader.GetOrdinal("Id")),
                             OltType = ReadString(reader, "OltType"),
                             SerialNumber = ReadString(reader, "SerialNumber"),
                             OltName = ReadString(reader, "oltName"),
@@ -56,20 +57,20 @@ namespace Serial_Status_Check
             return rows;
         }
 
-        public async Task<int> UpdateResultAsync(string serialNumber, string operStatus, DateTime? lastChange)
+        public async Task<int> UpdateResultAsync(int id, string operStatus, DateTime? lastChange)
         {
             const string sql = @"
                 UPDATE dbo.Serial_Status_Check
                 SET OperStatus = @OperStatus,
                     LastChange = @LastChange
-                WHERE SerialNumber = @SerialNumber";
+                WHERE Id = @Id";
 
             using (var conn = new SqlConnection(_connectionString))
             using (var cmd = new SqlCommand(sql, conn))
             {
                 cmd.CommandType = CommandType.Text;
                 cmd.CommandTimeout = 60;
-                cmd.Parameters.Add("@SerialNumber", SqlDbType.NVarChar, 50).Value = serialNumber;
+                cmd.Parameters.Add("@Id", SqlDbType.Int).Value = id;
                 cmd.Parameters.Add("@OperStatus", SqlDbType.NVarChar, 50).Value = (object)operStatus ?? DBNull.Value;
                 cmd.Parameters.Add("@LastChange", SqlDbType.DateTime).Value = (object)lastChange ?? DBNull.Value;
 

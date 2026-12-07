@@ -28,7 +28,12 @@ namespace Serial_Status_Check
                 var vendorClient = new VendorApiClient(
                     config.GetSection("AppSettings:VendorActionsApi_Url").Value,
                     config.GetValue<int>("AppSettings:VendorRequestTimeoutSeconds"));
-                int delayMs = config.GetValue<int>("AppSettings:DelayBetweenRowsMs");
+                int delayEveryRows = config.GetValue<int>("AppSettings:DelayEveryRows");
+                if (delayEveryRows <= 0)
+                    delayEveryRows = 2;
+                int delayMinutes = config.GetValue<int>("AppSettings:DelayMinutes");
+                if (delayMinutes <= 0)
+                    delayMinutes = 1;
 
                 List<SerialStatusRow> rows = await repository.GetRowsAsync();
                 log.Info($"Rows loaded from dbo.Serial_Status_Check: {rows.Count}");
@@ -58,17 +63,24 @@ namespace Serial_Status_Check
                             log.Error($"Serial={row.SerialNumber} vendor failed: ErrorCode={result.ErrorCode}, Desc={result.ErrorDesc}");
                             continue;
                         }
-                          
+
                         if (string.IsNullOrWhiteSpace(result.OperStatus) || !result.LastChange.HasValue)
                         {
                             failed++;
-                            log.Error($"Serial={row.SerialNumber} incomplete result — not updating (OperStatus={result.OperStatus}, LastChange={result.LastChange})");
+                            log.Warn($"Serial={row.SerialNumber} incomplete — not updating (OperStatus={result.OperStatus ?? "(null)"}, LastChange={result.LastChange}). Raw response: {responseJson}");
                             continue;
                         }
 
-                        int affected = await repository.UpdateResultAsync(row.SerialNumber, result.OperStatus, result.LastChange);
+                        int affected = await repository.UpdateResultAsync(row.Id, result.OperStatus, result.LastChange);
+                        if (affected == 0)
+                        {
+                            failed++;
+                            log.Error($"Serial={row.SerialNumber} Id={row.Id} UPDATE affected 0 rows — check table/schema/database");
+                            continue;
+                        }
+
                         updated++;
-                        log.Info($"Serial={row.SerialNumber} updated (rows affected={affected}): OperStatus={result.OperStatus}, LastChange={result.LastChange}");
+                        log.Info($"Serial={row.SerialNumber} Id={row.Id} updated (rows affected={affected}): OperStatus={result.OperStatus}, LastChange={result.LastChange}");
                     }
                     catch (Exception ex)
                     {
@@ -76,8 +88,13 @@ namespace Serial_Status_Check
                         log.Error(ex, $"Serial={row.SerialNumber} failed");
                     }
 
-                    if (delayMs > 0)
-                        await Task.Delay(delayMs);
+                    if (delayEveryRows > 0
+                        && total % delayEveryRows == 0
+                        && total < rows.Count)
+                    {
+                        log.Info($"Processed {total} rows — pausing {delayMinutes} minute(s) before next batch");
+                        await Task.Delay(TimeSpan.FromMinutes(delayMinutes));
+                    }
                 }
             }
             catch (Exception e)

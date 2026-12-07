@@ -93,10 +93,10 @@ namespace Serial_Status_Check
                 return (Fail("HTTP", ex.Message), requestJson, responseJson);
             }
 
-            return (ParseResponse(responseJson), requestJson, responseJson);
+            return (ParseResponse(responseJson, canonicalOltType), requestJson, responseJson);
         }
 
-        private static OpticalResult ParseResponse(string responseJson)
+        private static OpticalResult ParseResponse(string responseJson, string oltType)
         {
             if (string.IsNullOrWhiteSpace(responseJson))
                 return Fail("EMPTY", "Empty response from Vendor API");
@@ -130,20 +130,50 @@ namespace Serial_Status_Check
                 Success = true,
                 ErrorCode = errorCode,
                 ErrorDesc = errorDesc,
-                OperStatus = string.IsNullOrWhiteSpace(operStatus?.ToString())
-                    ? null
-                    : operStatus!.ToString().Trim(),
+                OperStatus = MapOperStatusToUpDown(oltType, operStatus),
                 LastChange = MapLastChange(lastChangeMinutes?.ToString()),
             };
+        }
+
+        private static string MapOperStatusToUpDown(string oltType, JToken operStatusToken)
+        {
+            string raw = operStatusToken?.Type == JTokenType.Integer || operStatusToken?.Type == JTokenType.Float
+                ? operStatusToken.ToString()
+                : operStatusToken?.ToString()?.Trim();
+
+            if (string.IsNullOrWhiteSpace(raw))
+                return null;
+
+            string v = raw.Trim();
+
+            if (string.Equals(oltType, "Dasan", StringComparison.OrdinalIgnoreCase))
+            {
+                if (v == "1" || string.Equals(v, "up", StringComparison.OrdinalIgnoreCase))
+                    return "UP";
+                if (v == "2" || v == "0" || string.Equals(v, "down", StringComparison.OrdinalIgnoreCase))
+                    return "DOWN";
+                return null;
+            }
+
+            if (string.Equals(oltType, "Nokia", StringComparison.OrdinalIgnoreCase))
+            {
+                if (v == "1" || string.Equals(v, "up", StringComparison.OrdinalIgnoreCase))
+                    return "UP";
+                if (v == "0" || string.Equals(v, "down", StringComparison.OrdinalIgnoreCase))
+                    return "DOWN";
+                return null;
+            }
+
+            return null;
         }
 
         private static DateTime? MapLastChange(string lastChangeMinutes)
         {
             if (string.IsNullOrWhiteSpace(lastChangeMinutes))
-                return null;
+                return DateTime.Now;
 
             if (!double.TryParse(lastChangeMinutes.Trim(), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double minutes))
-                return null;
+                return DateTime.Now;
 
             if (minutes < 0)
                 minutes = 0;
