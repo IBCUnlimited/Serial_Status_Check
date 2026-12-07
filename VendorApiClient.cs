@@ -130,26 +130,11 @@ namespace Serial_Status_Check
                 Success = true,
                 ErrorCode = errorCode,
                 ErrorDesc = errorDesc,
-                OperStatus = MapOperStatus(operStatus?.ToString()),
+                OperStatus = string.IsNullOrWhiteSpace(operStatus?.ToString())
+                    ? null
+                    : operStatus!.ToString().Trim(),
                 LastChange = MapLastChange(lastChangeMinutes?.ToString()),
             };
-        }
-
-        private static string MapOperStatus(string value)
-        {
-            if (string.IsNullOrWhiteSpace(value))
-                return null;
-
-            string v = value.Trim();
-            if (string.Equals(v, "1", StringComparison.OrdinalIgnoreCase)
-                || string.Equals(v, "up", StringComparison.OrdinalIgnoreCase))
-                return "UP";
-
-            if (string.Equals(v, "0", StringComparison.OrdinalIgnoreCase)
-                || string.Equals(v, "down", StringComparison.OrdinalIgnoreCase))
-                return "DOWN";
-
-            return v.ToUpperInvariant();
         }
 
         private static DateTime? MapLastChange(string lastChangeMinutes)
