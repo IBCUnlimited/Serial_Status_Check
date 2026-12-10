@@ -9,6 +9,7 @@ namespace Serial_Status_Check
     class Program
     {
         private static readonly Logger log = LogManager.GetCurrentClassLogger();
+        private const string GENERAL_HASHING_PASSWORD = "7eMb3L";
 
         static async Task Main(string[] args)
         {
@@ -24,7 +25,11 @@ namespace Serial_Status_Check
 
             try
             {
-                var repository = new SerialStatusRepository(config.GetConnectionString("SerialStatusDb"));
+                string encryptedConnectionString = config.GetConnectionString("SerialStatusDb");
+                string connectionString = string.IsNullOrWhiteSpace(encryptedConnectionString)
+                    ? encryptedConnectionString
+                    : UnlimitedEncryption.UnlimitedCipher.DecryptString(encryptedConnectionString, GENERAL_HASHING_PASSWORD);
+                var repository = new SerialStatusRepository(connectionString);
                 var vendorClient = new VendorApiClient(
                     config.GetSection("AppSettings:VendorActionsApi_Url").Value,
                     config.GetValue<int>("AppSettings:VendorRequestTimeoutSeconds"));
